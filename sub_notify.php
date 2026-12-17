@@ -25,8 +25,8 @@ if (isset(
         $address = "tel:" . $jsonRequest['subscriberId'];
         $sub_status = $jsonRequest['status'];
 
-        $sql = "Select address, username from " . app['user_table'] . " WHERE address= '$address';";
-        $user = getSQLdata($mysqli, $sql);
+        $sql = "Select address, username from " . app['user_table'] . " WHERE address= ?";
+        $user = getSQLdata($mysqli, $sql, [$address]);
 
         # bdapps masked number change update
         if ($_ENV['PLATFORM'] === 'bdapps' && $sub_status === app['sub_unreg']) {
@@ -36,8 +36,8 @@ if (isset(
         if ($user && isset($user['address'])) {
             updateUserDB($mysqli, $address, ['sub_status' => $sub_status, 'sub_date' => $date]);
         } else {
-            $sql = "INSERT INTO " . app['user_table'] . " (address, sub_status, sub_date) VALUES ('$address', '$sub_status', '$date');";
-            executeSQL($mysqli, $sql);
+            $sql = "INSERT INTO " . app['user_table'] . " (address, sub_status, sub_date) VALUES (?, ?, ?)";
+            executeSQL($mysqli, $sql, [$address, $sub_status, $date]);
         }
 
         if ($sub_status !== app['sub_unreg']) {
@@ -45,9 +45,9 @@ if (isset(
             if (empty($user_username)) {
                 for ($i=0; $i < 10 ; $i++) { 
                     $username = mt_rand(10000, 99999);
-                    $sql = "UPDATE " . app['user_table'] . " SET username = '$username' WHERE address= '$address';";
+                    $sql = "UPDATE " . app['user_table'] . " SET username = ? WHERE address= ?";
     
-                    if ($mysqli->query($sql)) {
+                    if ($mysqli->execute_query($sql, [$username, $address])) {
                         dblog("Success: " . $sql);
                         break;
                     } else {

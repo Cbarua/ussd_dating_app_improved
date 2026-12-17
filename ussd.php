@@ -40,12 +40,12 @@ ussdlog(
 );
 
 # App state
-$sql = "Select * from ". app['state_table'] ." WHERE address= '$address'";
-$state = getSQLdata($mysqli, $sql);
+$sql = "Select * from ". app['state_table'] ." WHERE address= ?";
+$state = getSQLdata($mysqli, $sql, [$address]);
 
 if (!isset($state['address'])) {
-    $sql = "INSERT INTO ". app['state_table'] ."(address) VALUES ('$address');";
-    executeSQL($mysqli, $sql);
+    $sql = "INSERT INTO ". app['state_table'] ."(address) VALUES (?)";
+    executeSQL($mysqli, $sql, [$address]);
 }
 
 

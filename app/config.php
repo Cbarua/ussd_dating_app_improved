@@ -89,7 +89,16 @@ dblog($mysqli->host_info);
 // I need to rewrite them
 // Without try ... catch block, internal server error when an exception is thrown
 
-function executeSQL($mysqli, $sql) {
+# $params given: run as a prepared statement (values bound, never parsed as SQL). PHP 8.2+.
+function executeSQL($mysqli, $sql, $params = null) {
+    if ($params !== null) {
+        if ($mysqli->execute_query($sql, $params)) {
+            dblog("Success: " . $sql . "\n" . var_dump_ret($params));
+        } else {
+            dblog("Error: " . $mysqli->error . "\n" . $sql);
+        }
+        return;
+    }
     $isMulti = strpos($sql, ';', strpos($sql, ';')) !== false;
     if ($isMulti) {
         if ($mysqli->multi_query($sql)) {
@@ -104,8 +113,8 @@ function executeSQL($mysqli, $sql) {
     }
 }
 
-function getSQLdata($mysqli, $sql) {
-    $result = $mysqli->query($sql);
+function getSQLdata($mysqli, $sql, $params = null) {
+    $result = $params === null ? $mysqli->query($sql) : $mysqli->execute_query($sql, $params);
 
     if ($result->num_rows > 0) {
         // multiple rows
@@ -131,70 +140,45 @@ function getSQLdata($mysqli, $sql) {
     return false;
 }
 
-function updateUserDB($mysqli, $address, $data) {
-    $sql = "UPDATE ". app['user_table'] ." SET ";
-    foreach ($data as $key => $value) {
-        if (is_null($value)) {
-            $sql .= "$key = NULL, ";
-        } else {
-            $sql .= "$key = '$value', ";
-        }
+# Column names come from code; every value (and the WHERE key) is bound.
+function updateDB($mysqli, $table, $whereCol, $whereVal, $data) {
+    $sets = [];
+    foreach (array_keys($data) as $key) {
+        $sets[] = "$key = ?";
     }
-    $sql .= "WHERE address= '$address';";
-    $sql = substr_replace($sql, '', strrpos($sql, ','), 1);
-    executeSQL($mysqli, $sql);
+    $params = array_values($data);
+    $params[] = $whereVal;
+    executeSQL($mysqli, "UPDATE $table SET " . implode(', ', $sets) . " WHERE $whereCol = ?", $params);
+}
+
+function updateUserDB($mysqli, $address, $data) {
+    updateDB($mysqli, app['user_table'], 'address', $address, $data);
 }
 
 function updateSearchDB($mysqli, $address, $data) {
-    $sql = "UPDATE ". app['search_table'] ." SET ";
-    foreach ($data as $key => $value) {
-        if (is_null($value)) {
-            $sql .= "$key = NULL, ";
-        } else {
-            $sql .= "$key = '$value', ";
-        }
-    }
-    $sql .= "WHERE address= '$address';";
-    $sql = substr_replace($sql, '', strrpos($sql, ','), 1);
-    executeSQL($mysqli, $sql);
+    updateDB($mysqli, app['search_table'], 'address', $address, $data);
 }
 
 function updateStateDB($mysqli, $address, $stage, $flow = false) {
-
-    $sql = "UPDATE ". app['state_table'] ." SET stage = '$stage'";
-
+    $data = ['stage' => $stage];
     if ($flow) {
-        $sql .= ", flow = '$flow'";
+        $data['flow'] = $flow;
     }
-
-    $sql .= " WHERE address= '$address';";
-    
-    // $sql = substr_replace($sql, '', strrpos($sql, ','), 0);
-    executeSQL($mysqli, $sql);
+    updateDB($mysqli, app['state_table'], 'address', $address, $data);
 }
 
 function updateDashDB($mysqli, $date, $data) {
-    $sql = "UPDATE ". app['dash_table'] ." SET ";
-    foreach ($data as $key => $value) {
-        if (is_null($value)) {
-            $sql .= "$key = NULL, ";
-        } else {
-            $sql .= "$key = '$value', ";
-        }
-    }
-    $sql .= "WHERE date= '$date';";
-    $sql = substr_replace($sql, '', strrpos($sql, ','), 1);
-    executeSQL($mysqli, $sql);
+    updateDB($mysqli, app['dash_table'], 'date', $date, $data);
 }
 
 function addOTPUsers($mysqli, $address, $sub_status) {
-    $sql = "Select * from ". app['user_table'] ." WHERE address = '$address';";
-    $user = getSQLdata($mysqli, $sql);
+    $sql = "Select * from ". app['user_table'] ." WHERE address = ?";
+    $user = getSQLdata($mysqli, $sql, [$address]);
     $date = date("Y-m-d");
 
     if(!$user) {
-        $sql = "INSERT INTO ". app['user_table'] ." (address, sub_status, sub_date) VALUES ('$address', '$sub_status', '$date');";
-        executeSQL($mysqli, $sql);
+        $sql = "INSERT INTO ". app['user_table'] ." (address, sub_status, sub_date) VALUES (?, ?, ?)";
+        executeSQL($mysqli, $sql, [$address, $sub_status, $date]);
     }
 
     # If the user has a complete profile but sub_status is different from current

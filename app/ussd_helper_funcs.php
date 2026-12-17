@@ -31,8 +31,8 @@ function validateDate($date) {
 
 function addUser($mysqli, $address, $sub_status) {
 
-    $sql = "Select * from ". app['user_table'] ." WHERE address= '$address';";
-    $user = getSQLdata($mysqli, $sql);
+    $sql = "Select * from ". app['user_table'] ." WHERE address= ?";
+    $user = getSQLdata($mysqli, $sql, [$address]);
     $date = date("Y-m-d");
 
     # If the user has a complete profile but sub_status is different from current
@@ -47,8 +47,8 @@ function addUser($mysqli, $address, $sub_status) {
         if (isset($user['address'])) {
             updateUserDB($mysqli, $address, ['sub_status' => $sub_status]);
         } else {
-            $sql = "INSERT INTO ". app['user_table'] ." (address, sub_status, sub_date) VALUES ('$address', '$sub_status', '$date');";
-            executeSQL($mysqli, $sql);
+            $sql = "INSERT INTO ". app['user_table'] ." (address, sub_status, sub_date) VALUES (?, ?, ?)";
+            executeSQL($mysqli, $sql, [$address, $sub_status, $date]);
         }
 
         // $message = msg['reg_name'];
@@ -78,11 +78,11 @@ function register($stage, $address, $content, $mysqli) {
 
             if($is_valid) {
                 $name = strtolower($content);
-                $existing_user = getSQLdata($mysqli, "Select username from ". app['user_table'] ." WHERE username= '$name'");
+                $existing_user = getSQLdata($mysqli, "Select username from ". app['user_table'] ." WHERE username= ?", [$name]);
                 $is_username_exist = $existing_user && isset($existing_user['username']) && $existing_user['username'] !== null;
 
                 if ($is_username_exist) {
-                    $similar_usernames = getSQLdata($mysqli, "SELECT username from ". app['user_table'] ." WHERE username LIKE '$name%'"); // Using wildcard character '%'
+                    $similar_usernames = getSQLdata($mysqli, "SELECT username from ". app['user_table'] ." WHERE username LIKE ?", [$name . '%']); // Using wildcard character '%'
                     $similar_count = 0;
                     if (is_array($similar_usernames)) {
                         $similar_count = (isset($similar_usernames[0]) && is_array($similar_usernames[0])) ? count($similar_usernames) : 1;
@@ -165,12 +165,12 @@ function menu($stage, $address, $content, $mysqli) {
         case 'main': 
             switch ($content) {
                 case '1':
-                    executeSQL($mysqli, "INSERT INTO ". app['search_table'] ." (address) VALUES ('$address');");
+                    executeSQL($mysqli, "INSERT INTO ". app['search_table'] ." (address) VALUES (?)", [$address]);
                     updateStateDB($mysqli, $address, "sex", "Search");
                     $message = msg['search_sex'];
                     break;
                 case '2':
-                    $user_data = getSQLdata($mysqli, "Select username from ". app['user_table'] ." WHERE address= '$address';");
+                    $user_data = getSQLdata($mysqli, "Select username from ". app['user_table'] ." WHERE address= ?", [$address]);
                     $username = ($user_data && isset($user_data['username'])) ? $user_data['username'] : '';
                     updateStateDB($mysqli, $address, "username",);
                     $message = "Username = $username\n0.back";
@@ -216,9 +216,10 @@ function search($stage, $address, $content, $mysqli) {
         $min_dob = date("Y-m-d", strtotime("$range[0] years ago"));
         $max_dob = date("Y-m-d", strtotime("$range[1] years ago"));
     
-        $sql = "Select address, name, birthdate from ". app['user_table'] ." WHERE NOT address = '$address' AND sex ='$sex' AND
-         birthdate BETWEEN '$max_dob' AND '$min_dob' LIMIT 5 OFFSET $offset";
-        $users = getSQLdata($mysqli, $sql);
+        $offset = (int) $offset;
+        $sql = "Select address, name, birthdate from ". app['user_table'] ." WHERE NOT address = ? AND sex = ? AND
+         birthdate BETWEEN ? AND ? LIMIT 5 OFFSET $offset";
+        $users = getSQLdata($mysqli, $sql, [$address, $sex, $max_dob, $min_dob]);
     
         $list = array();
         if (!$users) {
@@ -273,8 +274,8 @@ function search($stage, $address, $content, $mysqli) {
     
         if ($content === "0") {
             updateStateDB($mysqli, $address, 'main', "Menu");
-            $sql = "DELETE FROM ".app['search_table']." WHERE address = '$address'";
-            executeSQL($mysqli, $sql);
+            $sql = "DELETE FROM ".app['search_table']." WHERE address = ?";
+            executeSQL($mysqli, $sql, [$address]);
             return msg['main_menu'];
         } elseif ($content === "93") {
             updateStateDB($mysqli, $address, 'sex');
@@ -283,7 +284,7 @@ function search($stage, $address, $content, $mysqli) {
             return msg['nav_e'] . msg['search_agelist'];
         }
     
-        $sex_data = getSQLdata($mysqli, "Select sex from ". app['search_table'] ." WHERE address= '$address'");
+        $sex_data = getSQLdata($mysqli, "Select sex from ". app['search_table'] ." WHERE address= ?", [$address]);
         $sex = ($sex_data && isset($sex_data['sex'])) ? $sex_data['sex'] : '';
     
         $range = $input_list[$content];
@@ -291,8 +292,8 @@ function search($stage, $address, $content, $mysqli) {
         $min_dob = date("Y-m-d", strtotime("$range_arr[0] years ago"));
         $max_dob = date("Y-m-d", strtotime("$range_arr[1] years ago"));
     
-        $total_data = getSQLdata($mysqli, "Select COUNT(name) as total from ". app['user_table'] ." WHERE NOT address = '$address' AND sex ='$sex' AND
-        birthdate BETWEEN '$max_dob' AND '$min_dob'");
+        $total_data = getSQLdata($mysqli, "Select COUNT(name) as total from ". app['user_table'] ." WHERE NOT address = ? AND sex = ? AND
+        birthdate BETWEEN ? AND ?", [$address, $sex, $max_dob, $min_dob]);
         $total_users = ($total_data && isset($total_data['total'])) ? $total_data['total'] : 0;
     
         if ($total_users == 0) {
@@ -313,12 +314,12 @@ function search($stage, $address, $content, $mysqli) {
     
         if ($content === "0") {
             updateStateDB($mysqli, $address, 'main', "Menu");
-            $sql = "DELETE FROM ".app['search_table']." WHERE address = $address'";
-            executeSQL($mysqli, $sql);
+            $sql = "DELETE FROM ".app['search_table']." WHERE address = ?";
+            executeSQL($mysqli, $sql, [$address]);
             return msg['main_menu'];
         } 
     
-        $search_data = getSQLdata($mysqli, "Select * from ". app['search_table'] ." WHERE address= '$address'");
+        $search_data = getSQLdata($mysqli, "Select * from ". app['search_table'] ." WHERE address= ?", [$address]);
     
         $sex = ($search_data && isset($search_data['sex'])) ? $search_data['sex'] : '';
         $range = ($search_data && isset($search_data['age_range'])) ? $search_data['age_range'] : '';
@@ -408,7 +409,7 @@ function search($stage, $address, $content, $mysqli) {
         case 'result':
             if ($content === "1") {
                 updateStateDB($mysqli, $address, 'end');
-                $user_data = getSQLdata($mysqli, "Select username from ". app['user_table'] ." WHERE address= '$address'");
+                $user_data = getSQLdata($mysqli, "Select username from ". app['user_table'] ." WHERE address= ?", [$address]);
                 $username = ($user_data && isset($user_data['username'])) ? $user_data['username'] : '';
                 $message['sms'] = $username ." ". msg['chat_request_sms'];
                 $message['ussd'] = msg['chat_request_sent'];

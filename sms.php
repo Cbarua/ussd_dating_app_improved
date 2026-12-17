@@ -50,8 +50,8 @@ smslog('Platform: ' . $_ENV['PLATFORM'] .
     "\nSub url: " . app['sub_msg_url'] .
     "\nSubscription: " . var_dump_ret($sub_status), false);
 
-$user_sql = "Select username, sub_status from " . app['user_table'] . " WHERE address= '$address'";
-$user = getSQLdata($mysqli, $user_sql);
+$user_sql = "Select username, sub_status from " . app['user_table'] . " WHERE address= ?";
+$user = getSQLdata($mysqli, $user_sql, [$address]);
 
 $user_sub_status = ($user && isset($user['sub_status'])) ? $user['sub_status'] : null;
 
@@ -60,8 +60,8 @@ if (!empty($sub_status) && $user_sub_status !== $sub_status) {
         updateUserDB($mysqli, $address, ['sub_status' => $sub_status]);
     } else if ($sub_status !== app['sub_unreg']) {
         $date = date("Y-m-d");
-        $sql = "INSERT INTO " . app['user_table'] . " (address, sub_status, sub_date) VALUES ('$address', '$sub_status', '$date');";
-        executeSQL($mysqli, $sql);
+        $sql = "INSERT INTO " . app['user_table'] . " (address, sub_status, sub_date) VALUES (?, ?, ?)";
+        executeSQL($mysqli, $sql, [$address, $sub_status, $date]);
     }
 }
 
@@ -86,7 +86,7 @@ try {
             $is_valid = preg_match($regex_name, $name) === 1;
 
             if ($is_valid) {
-                $similar_usernames = getSQLdata($mysqli, "SELECT username from " . app['user_table'] . " WHERE username LIKE '$name%'"); // Using wildcard character '%'
+                $similar_usernames = getSQLdata($mysqli, "SELECT username from " . app['user_table'] . " WHERE username LIKE ?", [$name . '%']); // Using wildcard character '%'
                 $similar_count = 0;
                 if (is_array($similar_usernames)) {
                     $similar_count = (isset($similar_usernames[0]) && is_array($similar_usernames[0])) ? count($similar_usernames) : 1;
@@ -113,8 +113,8 @@ try {
         if (strtolower($parts[0]) === app['keyword']) {
             if (!empty($username) && !empty($content)) {
 
-                $address_sql = "Select address from " . app['user_table'] . " WHERE username= '$username'";
-                $receiver_data = getSQLdata($mysqli, $address_sql);
+                $address_sql = "Select address from " . app['user_table'] . " WHERE username= ?";
+                $receiver_data = getSQLdata($mysqli, $address_sql, [$username]);
                 $receiver_address  = ($receiver_data && isset($receiver_data['address'])) ? $receiver_data['address'] : null;
 
                 if (is_null($receiver_address)) {

@@ -352,9 +352,8 @@ if ($doSync) {
 
                 $totalFetched++;
 
-                $escapedAddress = $mysqli->real_escape_string($address);
-                $checkSql = "SELECT address, sub_status FROM " . app['user_table'] . " WHERE address = '$escapedAddress' LIMIT 1;";
-                $existing = getSQLdata($mysqli, $checkSql);
+                $checkSql = "SELECT address, sub_status FROM " . app['user_table'] . " WHERE address = ? LIMIT 1";
+                $existing = getSQLdata($mysqli, $checkSql, [$address]);
 
                 if ($existing && isset($existing['address'])) {
                     if ($existing['sub_status'] !== $subStatus) {
@@ -365,8 +364,8 @@ if ($doSync) {
                     }
                 } else {
                     if (!$isDryRun) {
-                        $insertSql = "INSERT INTO " . app['user_table'] . " (address, sub_status, sub_date) VALUES ('$escapedAddress', '$subStatus', '$subDate');";
-                        executeSQL($mysqli, $insertSql);
+                        $insertSql = "INSERT INTO " . app['user_table'] . " (address, sub_status, sub_date) VALUES (?, ?, ?)";
+                        executeSQL($mysqli, $insertSql, [$address, $subStatus, $subDate]);
                     }
                     $totalInserted++;
                 }
